@@ -103,7 +103,7 @@ function 韻母規則() {
   if (is('齊韻')) return is('合口')?'uei':'i';
   if (is('支脂之微韻 開口')) return is('精莊組')?'ɿ':'i';
   if (is('祭韻 莊組 開口')) return 'ɿ'
-  if (is('祭韻 合口 知章組 或 祭韻 日以母 合口')) return 'yei'
+  if (is('祭韻 日以母 合口')) return 'yei'
   if (is('祭韻')) return is('合口')?'uei':'i';
   if (is('泰韻 見溪疑母 合口')) return 'uɛ';
   if (is('泰韻')) return is('開口')?'ɛ':is('幫組')?'ei':'uei';
@@ -155,7 +155,7 @@ function 韻母規則() {
   if (is('唐韻')) return 'aŋ';
 
   // 梗攝
-  if (is('庚耕韻 二等 幫組 非 入聲')) return 'oŋ';
+  if (is('庚耕韻 二等 非 開口')) return 'oŋ';
   if (is('庚耕韻 二等 匣母 開口 非 入聲')&&['行莖幸倖杏荇洐莕'].join('').includes(字頭)) return 'in';
   if (is('庚耕韻 二等 影母 開口 非 入聲')) return 'in';
   if (is('庚耕韻 端組')) return 'a';
@@ -168,7 +168,7 @@ function 韻母規則() {
 
   // 曾攝
   if (is('蒸韻')) return is('莊組')?'ən':'in';
-  if (is('登韻 幫組 非 入聲'))  return 'oŋ';
+  if (is('登韻 幫組'))  return 'oŋ';
   if (is('登韻'))  return is('合口')?'uən':'ən';
 
   // 流攝
@@ -252,6 +252,7 @@ if(is('宕江攝 入聲'))
 韻母=韻母.replace('an','ɛ');
 韻母=韻母.replace('en','e');
 韻母=韻母.replace('ye','yɵ');
+韻母=韻母.replace('yɵi','yei');
 
 if(is("曾梗攝 合口 三四等 見母")||['兄'].includes(字頭))
 韻母=韻母.replace('yin','ioŋ');
@@ -282,11 +283,15 @@ if(is('疑母'))
 if(韻母[0]==='i'||韻母[0]==='y'||韻母[0]==='u')
 {聲母=聲母.replace('ŋ','');}
 }
+if(韻母[0]==='i'||韻母[0]==='y')
 
-if(聲母==='n')
 {
-  if(韻母[0]==='i'||韻母[0]==='y')
-{聲母=聲母.replace('n','ȵ');}
+  
+聲母=聲母.replace('n','ȵ');
+聲母=聲母.replace('k','c');
+聲母=聲母.replace('h','ç');
+聲母=聲母.replace('s','ɕ');
+
 }
 
 if(is('知章組 或 日母'))
