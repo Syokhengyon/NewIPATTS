@@ -141,7 +141,7 @@ function 韻母規則() {
   if (is('痕韻')) return 'ən';
 
   // 山攝
-  if (is('寒韻 入聲')) return is('舌齒音 合口')?'on':'ɛn';
+  if (is('寒韻 入聲')) return is('開口')?'ɛn':'on';
   if (is('寒韻')) return is('開口')?'ɛn':'on';
   if (is('刪山韻')) return 'ɛn';
   if (is('仙韻')) return is('莊組')?'ɛn':'ien';
