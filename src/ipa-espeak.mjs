@@ -621,11 +621,7 @@ export const OVERRIDES = {
    * ⚠ 只在有韻尾時換。ya / yi / yen / yɑŋ 這些**不動** ——
    *   沒有韻尾相接的場合 y 本身是正常的，換了反而破壞音質。
    */
-  'yp': 'yip',
-  'yt': 'yit',
-  'yk': 'yik',
-  'yʔ': 'yi?',
-  'yj': 'yi',
+  /* 已撤掉 /y/→/yi/ 補丁：eSpeak 已停用，VoxFigura 原生支援 y */
   /*
    * ===== ɜ 用長音補 =====
    *

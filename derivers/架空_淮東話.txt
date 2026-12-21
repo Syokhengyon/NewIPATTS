@@ -118,7 +118,7 @@ function 韻母規則() {
   if (is('齊韻')) return is('合口')?'uəi':'i';
   if (is('支脂之微韻 開口')) return is('精莊組')?'ɨ':'i';
   if (is('祭韻 莊組 開口')) return 'ɨ'
-  if (is('祭韻 合口 知章組 或 祭韻 日以母 合口')) return 'yi'
+  if (is('祭韻 以母 合口')) return 'yi'
   if (is('祭韻')) return is('合口')?'uəi':'i';
   if (is('泰韻 見溪疑母 合口')) return 'uɛ';
   if (is('泰韻')) return is('開口')?'ɛ':is('幫組')?'əi':'uəi';

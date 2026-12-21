@@ -149,6 +149,15 @@
   ::-webkit-scrollbar-thumb{background:#2e343d;border-radius:5px}
   ::-webkit-scrollbar-track{background:transparent}
 </style>
+<style>
+/* 隱藏 eSpeak 時代的參數（現在走 VoxFigura，這些用不上） */
+label:has(+ #variant), #variant, label:has(+ #voicePreset), #voicePreset,
+label:has(+ .rng #pitch), .rng:has(#pitch),
+label:has(+ .rng #compR), .rng:has(#compR),
+label:has(+ .rng #targetR), .rng:has(#targetR),
+label:has(#zeroInit), #zeroInit, label:has(#threeFactor), #threeFactor,
+label:has(#autoRate) { display: none !important; }
+</style>
 </head>
 <body>
 
@@ -235,6 +244,10 @@
         <label>語速</label>
         <div class="rng"><input type="range" id="rateR" min="80" max="300" value="140">
           <span class="val" id="rateVal">140</span></div>
+
+        <label>音高（F0 Hz）</label>
+        <div class="rng"><input type="range" id="f0R" min="70" max="240" value="120" step="2">
+          <span class="val" id="f0Val">120</span></div>
 
         <!--
           「補償」按音節實際時長做差別化補間隔。
@@ -1054,10 +1067,92 @@ function espOf(ipa) {
   return { esp: prep.text + tone, prep, tone };
 }
 
+/* ---------- VoxFigura 本地合成（voxfigura-local/server.py，端口 8766） ---------- */
+const VOX_URL = 'http://127.0.0.1:8766/synth';
+function voxOn() { return true; }   /* eSpeak 已停用：一律走 VoxFigura 本地合成 */
+/* 本页的 IPA（含 ⁴² 这类上标调值）→ voxfigura 认得的「符号 调值」串 */
+function voxIpa(ipa) {
+  const sup = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5' };
+  const s = [...String(ipa)].map(c => sup[c] ?? c).join('');
+  const m = s.match(/^(.*?)([0-5]+)$/);
+  const body = m ? m[1] : s, tone = m ? m[2] : '';
+  const toks = []; let cur = '';
+  for (const ch of body) {
+    if (/[\u0300-\u036f]/.test(ch) || 'ʰʲˠˤʷ̥̩̯̪̃̚'.includes(ch)) cur += ch;
+    else { if (cur) toks.push(cur); cur = ch; }
+  }
+  if (cur) toks.push(cur);
+  /* 塞擦音合并：t+s→ts、t+ʂ(+ʰ)→tʂʰ、t+ɕ(+ʰ)→tɕʰ … */
+  const AFF = new Set(['ts', 'tsʰ', 'tʂ', 'tʂʰ', 'tʃ', 'tʃʰ', 'tɕ', 'tɕʰ', 'dz', 'dʐ', 'dʒ', 'dʑ', 'pf']);
+  const merged = [];
+  for (let i = 0; i < toks.length; i++) {
+    if (i + 2 < toks.length && AFF.has(toks[i] + toks[i + 1] + toks[i + 2])) { merged.push(toks[i] + toks[i + 1] + toks[i + 2]); i += 2; continue; }
+    if (i + 1 < toks.length && AFF.has(toks[i] + toks[i + 1])) { merged.push(toks[i] + toks[i + 1]); i += 1; continue; }
+    merged.push(toks[i]);
+  }
+  if (tone && merged.length) merged[merged.length - 1] += tone;
+  return merged.join(' ');
+}
+async function voxDecode(arrayBuffer) {
+  const ab = await (new (window.AudioContext || window.webkitAudioContext)()).decodeAudioData(arrayBuffer);
+  const raw = ab.getChannelData(0), srcSr = ab.sampleRate;
+  const n = Math.max(1, Math.round(raw.length * SR / srcSr));
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = i * srcSr / SR, i0 = Math.floor(x), w = x - i0;
+    out[i] = raw[i0] * (1 - w) + (raw[Math.min(i0 + 1, raw.length - 1)] || 0) * w;
+  }
+  return out;
+}
+async function voxSynth(ipa, rate) {
+  const dur = Math.max(0.08, Math.min(0.6, 0.30 * 140 / Math.max(60, Number(rate) || 140)));
+  const res = await fetch(VOX_URL, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ipa: voxIpa(ipa), dur, f0: Number(($('f0R') || {}).value) || 120, voice: 'default-male' })
+  });
+  if (!res.ok) throw new Error('voxfigura HTTP ' + res.status);
+  const out = await voxDecode(await res.arrayBuffer());
+  let peak = 0; for (let i = 0; i < out.length; i++) { const a = Math.abs(out[i]); if (a > peak) peak = a; }
+  return { samples: out, n: out.length, peak };
+}
+/* 整段一次请求（原厂时间线拼接 + 10s 分块并行），比逐字 POST 快很多 */
+async function speakAllVox(paraIndex) {
+  const para = paraIndex == null ? null : paras[paraIndex];
+  const list = para ? para.rows : rows;
+  if (!list || !list.length) { log('沒有可唸的內容', 'warn'); return; }
+  const myGen = ++speakGen;
+  const GAP = { tiny: 40, short: 130, long: 320, para: 520 };
+  const items = []; let nChar = 0;
+  for (const row of list) {
+    if (row.para) { items.push({ ipa: '', gap_ms: GAP.para }); continue; }
+    if (row.pause) { items.push({ ipa: '', gap_ms: GAP[row.pause] || 130 }); continue; }
+    if (row.br) { items.push({ ipa: '', gap_ms: GAP.long }); continue; }
+    const r = currentReading(row);
+    if (!r || !r.ipa) continue;
+    items.push({ ipa: voxIpa(r.ipa), gap_ms: 40 }); nChar++;
+  }
+  if (!nChar) { log('沒有可合成的字', 'warn'); return; }
+  const t0 = Date.now();
+  log(`— VoxFigura 批次合成 ${nChar} 字 —`, 'dim');
+  try {
+    const res = await fetch('http://127.0.0.1:8766/synth_batch', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items, dur: Math.max(0.08, Math.min(0.6, 0.30 * 140 / Math.max(60, Number($('rateR').value) || 140))), f0: Number(($('f0R') || {}).value) || 120, voice: 'default-male' })
+    });
+    if (!res.ok) { let m = res.status + ''; try { m = (await res.json()).error || m; } catch (e) {} throw new Error(m); }
+    if (myGen !== speakGen) { log('⏹ 已被新的朗讀取代', 'warn'); return; }
+    const out = await voxDecode(await res.arrayBuffer());
+    log(`✓ 批次完成 ${nChar} 字 ${(out.length / SR).toFixed(1)} 秒音頻，耗時 ${((Date.now() - t0) / 1000).toFixed(1)} 秒`, 'ok');
+    play(out);
+  } catch (e) { log('VoxFigura 批次失敗：' + e.message, 'bad'); }
+}
+
 async function speakOne(ipa, label) {
   const { esp, prep, tone } = espOf(ipa);
   const rate = Number($('rateR').value);
-  const r = await synth('[[ ' + esp + ' _: ]]', rateForTone(tone, rate));
+  let r;
+  if (voxOn()) { try { r = await voxSynth(ipa, rate); } catch (e) { log('VoxFigura 合成失敗：' + e.message, 'bad'); return null; } }
+  else r = await synth('[[ ' + esp + ' _: ]]', rateForTone(tone, rate));
   if (!r || !r.n) { log(`✗ ${label}  無輸出`, 'bad'); return null; }
   log(`✓ ${label}  ${ipa} → ${esp}  ${String(r.n).padStart(6)}採樣` +
       (prep.dropped.length ? `  丟棄${JSON.stringify(prep.dropped)}` : ''), 'ok');
@@ -1098,6 +1193,7 @@ function speakSig(paraIndex) {
 }
 
 async function speakAll(paraIndex) {
+  if (voxOn()) return speakAllVox(paraIndex);
   if (!ready) { log('引擎尚未就緒', 'warn'); return; }
   const para = paraIndex == null ? null : paras[paraIndex];
   const list = para ? para.rows : rows;
@@ -1127,15 +1223,21 @@ async function speakAll(paraIndex) {
     const r = currentReading(row);
     if (!r || !r.ipa) { badN++; continue; }
     const { esp, prep, tone } = espOf(r.ipa);
-    /* 每 REBUILD_EVERY 字换一个引擎 —— WASM 堆只有 16 MB 且不可增长 */
-    if (done > 0 && done % REBUILD_EVERY === 0) {
+    /* 每 REBUILD_EVERY 字换一个引擎 —— WASM 堆只有 16 MB 且不可增长（VoxFigura 无此问题） */
+    if (!voxOn() && done > 0 && done % REBUILD_EVERY === 0) {
       log(`  …已合成 ${done} 字，重建引擎以释放 WASM 堆`, 'dim');
       $('status').textContent = '重建引擎…';
       await rebuildEngine();
       $('status').innerHTML = '<span style="color:var(--ok)">引擎已就緒</span>';
       if (myGen !== speakGen) { log('⏹ 已被新的朗讀取代', 'warn'); return; }
     }
-    const s = await synth('[[ ' + esp + ' _: ]]', rateForTone(tone, rate));
+    let s;
+    if (voxOn()) {
+      try { s = await voxSynth(r.ipa, rate); }
+      catch (e) { log(`✗ ${row.字}  ${r.ipa}  VoxFigura 失敗：${e.message}`, 'bad'); badN++; continue; }
+    } else {
+      s = await synth('[[ ' + esp + ' _: ]]', rateForTone(tone, rate));
+    }
     if (!s || !s.n) { log(`✗ ${row.字}  ${r.ipa} → ${esp}  無輸出`, 'bad'); badN++; continue; }
     okN++; done++;
     const trimmed = trimSilence(s.samples, { sr: SR });
@@ -1621,7 +1723,7 @@ $('tbCopy').onclick = () => {
    早先寫成 $(id + 'Val') 拼出 rateRVal，取到 null，
    out.textContent 拋 TypeError 導致整個模組求值中斷，
    後面所有按鈕（示例、從檔案、自檢…）都沒綁上，表現為「點了沒反應」。 */
-[['pitch', 'pitchVal'], ['rateR', 'rateVal'],
+[['pitch', 'pitchVal'], ['rateR', 'rateVal'], ['f0R', 'f0Val'],
  ['compR', 'compVal', v => v + '%'], ['targetR', 'targetVal', v => v + 'ms']
 ].forEach(([inputId, outId, fmt]) => {
   const el = $(inputId), out = $(outId);
