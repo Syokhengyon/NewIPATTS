@@ -32,7 +32,7 @@ function 聲母規則() {
     return is('東韻 三等 或 鍾微廢文元凡虞尤陽韻')?'f':is('平聲')?'pʰ':'p';
   }
   if (is('明母')) {
-    return is('微廢文元凡虞陽韻')?'v':'m';
+    return is('微廢文元凡虞陽韻')?'ʋ':'m';
   }
 
   if (is('端母')) return 't';
@@ -98,7 +98,7 @@ function 韻母規則() {
 
   // 止攝
   if (is('支脂之微韻 開口 日母')) return 'ɯ';
-  if (is('支脂之微韻 開口')) return is('精組')?'ɨ':is('章莊組')?'ɨ':'i';
+  if (is('支脂之微韻 開口')) return is('精莊組')?'ɿ':is('章組')?'ʅ':'i';
   if (is('支脂之微韻 合口')) return is('莊組')?'uai':'uəi';
   if (is('支脂韻 幫母 平聲 或 脂韻 明母')) return 'əi';//碑、悲、美、媚
   if (is('支脂之韻')) return 'i';
@@ -113,7 +113,7 @@ function 韻母規則() {
 
   // 蟹攝
   if (is('齊韻')) return is('合口')?'uəi':'i';
-  if (is('祭韻 莊組 開口')) return 'ɨ'
+  if (is('祭韻 莊組 開口')) return 'ɿ'
   if (is('祭韻 以母 合口')) return 'yi'
   if (is('祭韻')) return is('合口')?'uəi':'i';
   if (is('泰韻 疑母 合口')) return 'uai';
@@ -316,7 +316,7 @@ if(韻母==='ə')韻母=韻母+'i';
 韻母=韻母.replace('y','u');
 韻母=韻母.replace('uɨn','uən');
 韻母=韻母.replace('uɨʔ','uəʔ');
-if(韻母==='u')韻母=韻母.replace('u','ʉ');
+if(韻母==='u')韻母=韻母.replace('u','ʯ');
 }
 }
 韻母=韻母.replace('uɔ','ɔ');
@@ -359,7 +359,7 @@ if(is('莊組 或 知組 二等'))
       const 尾 = 韻母.endsWith('ʔ') ? 'ʔ' : '';
       const 合 = 韻母.startsWith('u');
       let v = 表[欄];
-      if (合) v = v === 'ɨ' ? 'ʉ' : 'u' + v;
+      if (合) v = v === 'ʅ' ? 'ʯ' : 'u' + v;
       韻母 = v + 尾;
     }
   }

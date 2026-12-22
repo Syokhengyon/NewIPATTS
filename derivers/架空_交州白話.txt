@@ -11,16 +11,16 @@ const is = (x) => 音韻地位.屬於(x);
 function 聲母規則() {
   if (is('幫母')) {
     if(['不'].includes(字頭)&&is('入聲'))return 'ɓ';
-    return is('東韻 三等 或 鍾微廢文元凡虞尤陽韻')?'f':is('A類')?'t':'ɓ';
+    return is('東韻 三等 或 鍾微廢文元凡虞尤陽韻')?'f':is('A類 非 清韻')?'t':'ɓ';
   }
   if (is('滂母')) {
-    return is('東韻 三等 或 鍾微廢文元凡虞尤陽韻')?'f':is('A類')?'tʰ':擦化?'f':'pʰ';
+    return is('東韻 三等 或 鍾微廢文元凡虞尤陽韻')?'f':is('A類 非 清韻')?'tʰ':擦化?'f':'pʰ';
   }
   if (is('並母')) {
-    return is('東韻 三等 或 鍾微廢文元凡虞尤陽韻')?'f':is('A類')?'t':'ɓ';
+    return is('東韻 三等 或 鍾微廢文元凡虞尤陽韻')?'f':is('A類 非 清韻')?'t':'ɓ';
   }
   if (is('明母')) {
-    return is('微廢文元凡虞陽韻')?'v':is('A類')?'z':'m';
+    return is('微廢文元凡虞陽韻')?'v':is('A類 非 清韻')?'z':'m';
   }
 
   if (is('端母')) return 'ɗ';
@@ -74,7 +74,8 @@ function 韻母規則() {
   if (is('通攝')) return 'oŋ';
 
   // 江攝
-  //if (is('江韻 莊組')) return 'ɔŋ';
+  if (is('江韻 莊組')) return 'ɔŋ';
+  if (is('江韻 匣母 入聲')) return 'ɔŋ';
   if (is('江韻')) return 'aŋ';
 
   // 止攝
@@ -123,6 +124,8 @@ function 韻母規則() {
 
   // 宕攝
   if (is('陽韻 莊組')) return 'aŋ';
+  if (is('陽韻 明母')) return 'ɔŋ';
+  if (is('陽韻 幫組')) return is('平聲')?'ɯɤŋ':'ɔŋ';
   if (is('陽韻 合口 非 云母')) return 'oŋ';
   if (is('陽韻')) return 'ɯɤŋ';
   if (is('唐韻')) return 'aŋ';
@@ -168,11 +171,11 @@ function 聲調規則() {
     else {
       if (is('次濁 平聲')) return '³³'; 
       if (is('平聲')) return '³¹'; // 陽平
-      if (is('全濁 上聲')) return 'ˀ²¹'; // 陽上
-      if (is('上聲')) return 'ˀ³⁵'; // 陽上
-      if (is('去聲')) return 'ˀ²¹'; // 陽去
-      if (is('次濁 入聲')) return 'ˀ²¹'; // 陽入
-      if (is('入聲')) return 'ˀ²¹'; // 陽入
+      if (is('全濁 上聲')) return '²¹'; // 陽上
+      if (is('上聲')) return '³⁵'; // 陽上
+      if (is('去聲')) return '²¹'; // 陽去
+      if (is('次濁 入聲')) return '²¹'; // 陽入
+      if (is('入聲')) return '²¹'; // 陽入
     }
   }
   else
@@ -291,6 +294,12 @@ if(選項.拼音化)
   {韻母=韻母.replace('i','');韻母='y'+韻母;}
   return 聲母 + (聲調 ? 韻母.replace(/.*a|.*[eo]|.*[yiuươâ]/, '$&' + ' ̣̉́̀̃'[聲調]) : 韻母);
 }
-
-
+if(!選項.拼音化){
+韻母=韻母.replace('oŋ','əwŋ');
+ 韻母=韻母.replace('ok','əwk');
+韻母=韻母.replace('ɔŋ','awŋ');
+ 韻母=韻母.replace('ɔk','awk');
+韻母=韻母.replace('aiŋ','ajɲ');
+ 韻母=韻母.replace('aik','ajc');
+}
 return 聲母 + 韻母 + 聲調;

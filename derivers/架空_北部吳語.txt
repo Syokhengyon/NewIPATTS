@@ -93,7 +93,8 @@ function 韻母規則() {
 
   // 止攝
   if (選項.支微白讀入魚虞&&支微入魚.includes(字頭)) return 'y';
-  if (is('支脂之微韻 開口')) return is('精知章莊組 非 孃母')?'ɨ':'i';
+  if (is('支脂之微韻 開口 精莊組')) return 'ɿ';
+if (is('支脂之微韻 開口')) return is('知章組 非 孃母')?'ʅ':'i';
   if (is('支脂之微韻 精端莊組 合口')) return 'e';
   if (is('支脂之微韻 精知章組 非 孃母 合口')) return 'y';
   if (is('支脂之微韻 合口')) return is('莊組')?'e':'ue';
@@ -111,7 +112,7 @@ function 韻母規則() {
 
   // 蟹攝
   if (is('齊韻')) return is('合口')?'ue':'i';
-  if (is('祭韻 莊組 開口')) return 'ɨ'
+  if (is('祭韻 莊組 開口')) return 'ɿ'
   if (is('祭韻 以母 合口')) return 'ye';
   if (is('祭韻 日母 合口')) return 'y';
   if (is('祭韻 合口 知章組')) return 'e';
@@ -297,8 +298,8 @@ if(韻母[0]==='i'||韻母[0]==='y')
 {
 韻母=韻母.replace('iɪŋ','əŋ');
 韻母=韻母.replace('yɪŋ','əŋ');
-if(韻母==='i')韻母=韻母.replace('i','ɨ');
-if(韻母==='y')韻母=韻母.replace('y','ʉ');
+if(韻母==='i')韻母=韻母.replace('i','ʅ');
+if(韻母==='y')韻母=韻母.replace('y','ʯ');
 if(韻母==='iɪ')韻母=韻母.replace('iɪ','ø');
 if(韻母==='iɪʔ')韻母=韻母.replace('iɪ','ə');
 if(韻母==='yø')韻母=韻母.replace('yø','ø');
@@ -322,7 +323,7 @@ if(韻母[0]==='i'||韻母[0]==='y')
 {
 韻母=韻母.replace('iɪŋ','əŋ');
 韻母=韻母.replace('yɪŋ','əŋ');
-if(韻母==='y')韻母=韻母.replace('y','ʉ');
+if(韻母==='y')韻母=韻母.replace('y','ʯ');
 if(韻母==='iɪ')韻母=韻母.replace('iɪ','ø');
 if(韻母==='iɪʔ')韻母=韻母.replace('iɪ','ə');
 if(韻母==='yø')韻母=韻母.replace('yø','ø');
