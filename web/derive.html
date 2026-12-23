@@ -1078,7 +1078,7 @@ function voxIpa(ipa) {
   const body = m ? m[1] : s, tone = m ? m[2] : '';
   const toks = []; let cur = '';
   for (const ch of body) {
-    if (/[\u0300-\u036f]/.test(ch) || 'ʰʲˠˤʷ̥̩̯̪̃̚'.includes(ch)) cur += ch;
+    if (/[\u0300-\u036f]/.test(ch) || 'ʰʲˠˤʷ̥̩̯̪̃̚ˀ'.includes(ch)) cur += ch;
     else { if (cur) toks.push(cur); cur = ch; }
   }
   if (cur) toks.push(cur);
