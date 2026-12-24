@@ -241,6 +241,13 @@ label:has(#autoRate) { display: none !important; }
         <div class="rng"><input type="range" id="pitch" min="0" max="99" value="40">
           <span class="val" id="pitchVal">40</span></div>
 
+        <label>音色</label>
+        <select id="voxVoice" title="VoxFigura 音色（512 维聲紋，可加自訂聲紋檔）">
+          <option value="default-male" data-f0="117">男聲（預設）</option>
+          <option value="default-female" data-f0="249">女聲</option>
+          <option value="jingjing-lecture">井井 · 自然講解</option>
+        </select>
+
         <label>語速</label>
         <div class="rng"><input type="range" id="rateR" min="80" max="300" value="140">
           <span class="val" id="rateVal">140</span></div>
@@ -1070,6 +1077,39 @@ function espOf(ipa) {
 /* ---------- VoxFigura 本地合成（voxfigura-local/server.py，端口 8766） ---------- */
 const VOX_URL = 'http://127.0.0.1:8766/synth';
 function voxOn() { return true; }   /* eSpeak 已停用：一律走 VoxFigura 本地合成 */
+function voxVoice() { return ($('voxVoice') && $('voxVoice').value) || 'default-male'; }
+/* 從本地服務取可用音色（引擎自帶三款 + data/speakers 或 voxfigura-local/speakers 裏的自訂聲紋） */
+async function loadVoxVoices() {
+  try {
+    const res = await fetch('http://127.0.0.1:8766/api/voices');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const list = await res.json();
+    const sel = $('voxVoice');
+    if (!sel || !Array.isArray(list) || !list.length) return;
+    const keep = localStorage.getItem('voxVoice') || sel.value;
+    sel.innerHTML = list.map(v => {
+      const f0 = (Number(v.median_f0_hz) > 0) ? ` data-f0="${Number(v.median_f0_hz)}"` : '';
+      return `<option value="${esc(v.id)}"${f0}>${esc(v.label || v.id)}</option>`;
+    }).join('');
+    if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
+  } catch (e) { /* 服務未就緒就用頁面靜態選項 */ }
+}
+if ($('voxVoice')) {
+  const sel = $('voxVoice');
+  const savedVoice = localStorage.getItem('voxVoice');
+  if (savedVoice && [...sel.options].some(o => o.value === savedVoice)) sel.value = savedVoice;
+  sel.onchange = () => {
+    try { localStorage.setItem('voxVoice', sel.value); } catch (e) {}
+    /* 換音色時把音高滑條對到該聲紋的中位 F0（男 117 / 女 249；沒資料就沿用） */
+    const opt = sel.options[sel.selectedIndex];
+    const f0 = Number(opt && opt.dataset.f0);
+    if (f0 > 0 && $('f0R')) {
+      $('f0R').value = String(Math.max(70, Math.min(240, Math.round(f0 / 2) * 2)));
+      $('f0R').dispatchEvent(new Event('input'));
+    }
+  };
+  loadVoxVoices();
+}
 /* 本页的 IPA（含 ⁴² 这类上标调值）→ voxfigura 认得的「符号 调值」串 */
 function voxIpa(ipa) {
   const sup = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5' };
@@ -1108,7 +1148,7 @@ async function voxSynth(ipa, rate) {
   const dur = Math.max(0.08, Math.min(0.6, 0.30 * 140 / Math.max(60, Number(rate) || 140)));
   const res = await fetch(VOX_URL, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ipa: voxIpa(ipa), dur, f0: Number(($('f0R') || {}).value) || 120, voice: 'default-male' })
+    body: JSON.stringify({ ipa: voxIpa(ipa), dur, f0: Number(($('f0R') || {}).value) || 120, voice: voxVoice() })
   });
   if (!res.ok) throw new Error('voxfigura HTTP ' + res.status);
   const out = await voxDecode(await res.arrayBuffer());
@@ -1137,12 +1177,13 @@ async function speakAllVox(paraIndex) {
   try {
     const res = await fetch('http://127.0.0.1:8766/synth_batch', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items, dur: Math.max(0.08, Math.min(0.6, 0.30 * 140 / Math.max(60, Number($('rateR').value) || 140))), f0: Number(($('f0R') || {}).value) || 120, voice: 'default-male' })
+      body: JSON.stringify({ items, dur: Math.max(0.08, Math.min(0.6, 0.30 * 140 / Math.max(60, Number($('rateR').value) || 140))), f0: Number(($('f0R') || {}).value) || 120, voice: voxVoice() })
     });
     if (!res.ok) { let m = res.status + ''; try { m = (await res.json()).error || m; } catch (e) {} throw new Error(m); }
     if (myGen !== speakGen) { log('⏹ 已被新的朗讀取代', 'warn'); return; }
     const out = await voxDecode(await res.arrayBuffer());
     log(`✓ 批次完成 ${nChar} 字 ${(out.length / SR).toFixed(1)} 秒音頻，耗時 ${((Date.now() - t0) / 1000).toFixed(1)} 秒`, 'ok');
+    lastSamples = out; lastSig = speakSig(paraIndex);
     play(out);
   } catch (e) { log('VoxFigura 批次失敗：' + e.message, 'bad'); }
 }
@@ -1188,6 +1229,7 @@ let lastSig = '';   // 上次合成的「簽名」，見 speakSig
 function speakSig(paraIndex) {
   const pick = paraIndex == null ? '' : String(paraIndex);
   return [rows.length, paraIndex == null ? 'all' : pick, $('rateR').value, $('pitch').value,
+    $('f0R') ? $('f0R').value : '', ($('voxVoice') || {}).value || '',
     $('variant').value, $('zeroInit').value, $('autoRate').checked, $('threeFactor').value,
     rows.map(r => r.字 ? r.字 + (currentReading(r) || {}).ipa : (r.br ? '/' : r.para ? '¶' : ',')).join('')].join('|');
 }
