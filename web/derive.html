@@ -249,8 +249,8 @@ label:has(#autoRate) { display: none !important; }
         </select>
 
         <label>語速</label>
-        <div class="rng"><input type="range" id="rateR" min="80" max="300" value="140">
-          <span class="val" id="rateVal">140</span></div>
+        <div class="rng"><input type="range" id="rateR" min="80" max="300" value="180">
+          <span class="val" id="rateVal">180</span></div>
 
         <label>音高（F0 Hz）</label>
         <div class="rng"><input type="range" id="f0R" min="70" max="240" value="120" step="2">
@@ -1145,7 +1145,8 @@ async function voxDecode(arrayBuffer) {
   return out;
 }
 async function voxSynth(ipa, rate) {
-  const dur = Math.max(0.08, Math.min(0.6, 0.30 * 140 / Math.max(60, Number(rate) || 140)));
+  /* 0.30 是語速 140 時的 dur 校準值；預設滑條 180 → dur≈0.233 → 約 333ms/字 */
+  const dur = Math.max(0.08, Math.min(0.6, 0.30 * 140 / Math.max(60, Number(rate) || 180)));
   const res = await fetch(VOX_URL, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ipa: voxIpa(ipa), dur, f0: Number(($('f0R') || {}).value) || 120, voice: voxVoice() })
@@ -1177,7 +1178,7 @@ async function speakAllVox(paraIndex) {
   try {
     const res = await fetch('http://127.0.0.1:8766/synth_batch', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items, dur: Math.max(0.08, Math.min(0.6, 0.30 * 140 / Math.max(60, Number($('rateR').value) || 140))), f0: Number(($('f0R') || {}).value) || 120, voice: voxVoice() })
+      body: JSON.stringify({ items, dur: Math.max(0.08, Math.min(0.6, 0.30 * 140 / Math.max(60, Number($('rateR').value) || 180))), f0: Number(($('f0R') || {}).value) || 120, voice: voxVoice() })
     });
     if (!res.ok) { let m = res.status + ''; try { m = (await res.json()).error || m; } catch (e) {} throw new Error(m); }
     if (myGen !== speakGen) { log('⏹ 已被新的朗讀取代', 'warn'); return; }
